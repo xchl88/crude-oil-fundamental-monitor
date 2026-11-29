@@ -164,3 +164,6 @@ Note: EIA released on Thursday, so changes run Thursday to Thursday. The 8 Oct j
 - [cn_7] Onshore crude stock draw (2026-10-14) https://www.bairdmaritime.com/amp/story/shipping/tankers/china-burns-through-crude-stockpiles-after-massive-import-drop
 - [cn_8] Product export policy (2026-10-09) https://www.spglobal.com/energy/en/news-research/latest-news/crude-oil/100926-china-resumes-clean-oil-product-exports-after-holiday-halt-oct-volumes-seen-lower-on-month
 - [analysis] Our 2010–2024 study of inventories and WTI curve structure (2026-10-15) output/analysis.md
+
+---
+*Drafted with claude-opus-5-5; 139/144 tagged figures matched by automated validation, 8 items checked by hand. Reviewed and edited by Liang-Yu Lai on 2026-11-29 (70 lines changed from the AI draft).*

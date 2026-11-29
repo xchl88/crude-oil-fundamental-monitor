@@ -9,7 +9,7 @@
 
 | | 21 Oct | w/w | Comment |
 |---|---:|---:|---|
-| Brent Dec26 | $108.82 | +$2.76 | From $106.06. Settled $109.86 on 16 Oct; $111.99 high on 20 Oct; +$0.03 on WPSR day |
+| Brent Dec26 | $108.82 | +$2.76 | From $106.06. Settled $109.86 on 16 Oct; +$0.03 on WPSR day |
 | WTI Dec26 | $97.15 | +$3.25 | From $93.90; –$0.67 on WPSR day. Nov expired at $101.79 |
 | Brent–WTI, matched Dec26 | $11.67 | –$0.49 | Peak $13.79 on 12 Oct (widest in our data, from Oct 2024); $8.61 on 23 Sep |
 | WTI Dec–Jan | +$1.69 | +$0.62 | $0.71 on 7 Oct; $2.42 on 23 Sep |
@@ -47,7 +47,7 @@ Note: the window includes 15 Oct, last week's delayed WPSR day. WTI is quoted on
 - **Read against our study:** Cushing's level is the strongest inventory link to WTI M1–M2 (stock deviations explain 36% of spread variation; about $0.029/bbl per mb versus normal). A Dec–Jan backwardation of $1.69 with Cushing above normal sits outside that pattern. Our inference, not a tested result: national stocks below average, supply losses on the Gulf Coast and Brent's firm structure are holding WTI's prompt up. The study's finding that a wide Brent–WTI goes with tight Cushing and high exports also does not fit now; the spread is being set by the Brent leg.
 
 **Geopolitics: Hormuz escalation, then mediation.**
-- Iran attacked at least 9 commercial ships after 11 Oct; Brent touched $110 on 16 Oct, its first time since May. Kpler counts at least 18 vessels attacked in two weeks.
+- Iran attacked at least 9 commercial ships since 11 Oct; Brent touched $110 on 16 Oct, its first time since May. Kpler counts at least 18 vessels attacked in two weeks.
 - Kpler put Hormuz exports at 8.5 mb/d in the week to 12 Oct, nearly 40% below pre-war. That compares with IEA Gulf crude exports of 13.9 mb/d in September; the two measures are not comparable, and the October reversal rests mainly on Kpler.
 - Houthis claimed attacks on Aramco's Yanbu site and the Shaybah field (18 Oct). Saudi authorities did not confirm; treat as unverified, but it extends risk to the Red Sea outlet.
 - On 20 Oct Iran's president met Pakistan's army chief on mediation; Brent Dec fell $0.76 that day. The US no-attack pledge runs to the 3 Nov midterms.
@@ -120,6 +120,7 @@ Note: the window includes 15 Oct, last week's delayed WPSR day. WTI is quoted on
 
 - **Automated check:** 154 tagged figures, 148 matched, no untagged numbers. All six flags were correct on a hand check: ordinal streaks ("5th straight week", 第3週, 第5週) and "at least 9" ships, which the source writes as "nine".
 - **Claims corrected by hand:** "The source attributes the draw to lower output": that attribution came from our own event-log note, not from EIA; reworded. In the Chinese summary, "布蘭特週漲幅幾乎全數來自當天" understated the point: the 16 Oct gain ($3.94) exceeds the whole week's ($2.76).
+- **Wording tightened on a second read (3 Nov):** ships attacked "since" 11 Oct, as the source has it (not "after"); in the Chinese summary the Houthi claims are described as unconfirmed rather than single-sourced, since two outlets reported them; a 20 Oct intraday Brent high quoted from a single report was dropped from the snapshot table.
 - No numeric corrections were needed.
 
 ### Sources
@@ -139,3 +140,6 @@ Note: the window includes 15 Oct, last week's delayed WPSR day. WTI is quoted on
 - [op_16] IEA: global observed stock change Sep-2026 (2026-10-14) https://www.iea.org/reports/oil-market-report-october-2026
 - [cn_8] Product export policy (2026-10-09) https://www.spglobal.com/energy/en/news-research/latest-news/crude-oil/100926-china-resumes-clean-oil-product-exports-after-holiday-halt-oct-volumes-seen-lower-on-month
 - [analysis] Our 2010–2024 study of inventories and WTI curve structure (2026-10-21) output/analysis.md
+
+---
+*Drafted with claude-opus-5-5; 148/154 tagged figures matched by automated validation, 6 items checked by hand. Reviewed and edited by Liang-Yu Lai on 2026-11-29 (34 lines changed from the AI draft).*
