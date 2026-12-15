@@ -7,6 +7,10 @@ prices in April 2024, so this is the longest clean M1-M2 history available
 for free). Inventory variables are ACTUAL changes, not surprises vs consensus:
 no free consensus series exists, so nothing here is an "inventory surprise".
 
+Sections 5-6 test the level regression of section 1: residual diagnostics,
+standard errors under longer Newey-West windows, alternative specifications,
+and an out-of-sample check (fixed split and expanding window).
+
 Writes output/analysis.md and output/charts/a*_*.png.
 """
 import matplotlib
@@ -15,6 +19,9 @@ import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
 import statsmodels.api as sm
+from statsmodels.stats.diagnostic import acorr_ljungbox, het_breuschpagan
+from statsmodels.stats.stattools import durbin_watson, jarque_bera
+from statsmodels.tsa.stattools import adfuller
 
 import pipeline as P
 
@@ -63,6 +70,126 @@ def table(m, n, title):
     return "\n".join(rows) + "\n"
 
 
+COVID = ("2020-03-01", "2020-06-30")   # the April 2020 super-contango
+
+
+def robustness(w, y, xs):
+    """Residual diagnostics and alternative specifications for the level regression."""
+    d = w[[y] + xs].dropna()
+    X = sm.add_constant(d[xs])
+    base = sm.OLS(d[y], X).fit()
+    e = base.resid
+    lb = acorr_ljungbox(e, lags=[4, 13, 52])["lb_pvalue"]
+    _, jb_p, skew, kurt = jarque_bera(e)
+    s = dict(dw=durbin_watson(e), ar1=e.autocorr(1), ar4=e.autocorr(4), ar13=e.autocorr(13),
+             lb4=lb.iloc[0], lb13=lb.iloc[1], lb52=lb.iloc[2], bp=het_breuschpagan(e, X)[1],
+             skew=skew, kurt=kurt, adf_resid=adfuller(e, autolag="AIC")[1])
+    md = ["## 5. Robustness of the level regression (section 1)\n",
+          "**Residual diagnostics**\n",
+          "| Test | Result | Reading |", "|---|---:|---|",
+          f"| Durbin-Watson | {s['dw']:.2f} | strong positive autocorrelation (2 = none) |",
+          f"| Residual autocorrelation, lag 1 / 4 / 13 weeks | {s['ar1']:.2f} / {s['ar4']:.2f} / {s['ar13']:.2f} | "
+          "residual persistence fades over about a quarter |",
+          f"| Ljung-Box p, 4 / 13 / 52 lags | {s['lb4']:.3f} / {s['lb13']:.3f} / {s['lb52']:.3f} | "
+          "no white-noise residuals at any horizon |",
+          f"| Breusch-Pagan p | {s['bp']:.2f} | no evidence of heteroskedasticity |",
+          f"| Skewness / kurtosis | {skew:.1f} / {kurt:.0f} | fat left tail (April 2020) |",
+          f"| ADF p on residuals | {s['adf_resid']:.3f} | residuals stationary: not a spurious levels regression |",
+          ""]
+
+    md += ["**Standard errors under longer Newey-West windows** (4 lags is the section 1 default; "
+           "with residual autocorrelation this persistent, longer windows are the safer reading)\n",
+           "| Lags | t (Cushing) | t (US crude) | p (US crude) |", "|---:|---:|---:|---:|"]
+    for L in (4, 13, 26, 52):
+        m = sm.OLS(d[y], X).fit(cov_type="HAC", cov_kwds={"maxlags": L})
+        md.append(f"| {L} | {m.tvalues[xs[0]]:.2f} | {m.tvalues[xs[1]]:.2f} | {m.pvalues[xs[1]]:.3f} |")
+        s[f"p_crude_{L}"], s[f"t_cush_{L}"] = m.pvalues[xs[1]], m.tvalues[xs[0]]
+    md.append("")
+
+    rows = []
+    def spec(label, dd, cols, yy=y):
+        m = sm.OLS(dd[yy], sm.add_constant(dd[cols])).fit(cov_type="HAC", cov_kwds={"maxlags": 13})
+        rows.append(f"| {label} | {len(dd)} | {m.rsquared:.3f} | {m.params[xs[0]]:.4f} | {m.tvalues[xs[0]]:.2f} |")
+        return m
+    spec("Section 1 as estimated", d, xs)
+    s["r2_cush_only"] = spec("Cushing deviation only", d, [xs[0]]).rsquared
+    s["r2_ex_covid"] = spec(f"Excluding {COVID[0][:7]} to {COVID[1][:7]}",
+                            d[~((d.index >= COVID[0]) & (d.index <= COVID[1]))], xs).rsquared
+    for a, b in (("2010", "2014"), ("2015", "2019"), ("2020", "2024")):
+        m = spec(f"{a}–{b} only", d.loc[a:b], xs)
+        s[f"r2_{a}"], s[f"t_{a}"] = m.rsquared, m.tvalues[xs[0]]
+    s["r2_diff"] = spec("Weekly first differences (all variables)", d.diff().dropna(), xs).rsquared
+    md += ["**Alternative specifications** (Newey-West SE, 13 lags)\n",
+           "| Specification | n | R² | Cushing coef. | t (Cushing) |", "|---|---:|---:|---:|---:|", *rows, ""]
+    return md, s, base
+
+
+def out_of_sample(w, y, xs):
+    """Out-of-sample fit of the level regression.
+
+    Stocks and the spread are observed in the same WPSR week, so this tests a
+    fair-value (nowcast) relationship, not a forecast of future spreads.
+    OOS R² = 1 - SSE(model) / SSE(training-sample mean), which uses no test-period information.
+    """
+    d = w[[y] + xs].dropna()
+    fit = lambda tr: sm.OLS(tr[y], sm.add_constant(tr[xs])).fit()
+    pred = lambda m, te: m.predict(sm.add_constant(te[xs], has_constant="add"))
+    s = {}
+
+    rows = []
+    for split in ("2017-01-01", "2019-01-01", "2021-01-01"):
+        tr, te = d[d.index < split], d[d.index >= split]
+        p = pred(fit(tr), te)
+        sse = ((te[y] - p) ** 2).sum()
+        r2_oos = 1 - sse / ((te[y] - tr[y].mean()) ** 2).sum()
+        r2_within = 1 - sse / ((te[y] - te[y].mean()) ** 2).sum()
+        corr = np.corrcoef(p, te[y])[0, 1]
+        s[f"split_{split[:4]}"] = (r2_oos, r2_within, corr)
+        rows.append(f"| 2010–{int(split[:4]) - 1} | {split[:4]}–2024 | {len(tr)} / {len(te)} | {r2_oos:.2f} | "
+                    f"{r2_within:.2f} | {corr:.2f} |")
+
+    start = d.index.searchsorted(pd.Timestamp("2015-01-01"))
+    p, bench, maj = [], [], []
+    for i in range(start, len(d)):
+        tr = d.iloc[:i]
+        p.append(pred(fit(tr), d.iloc[[i]]).iloc[0])
+        bench.append(tr[y].mean())
+        maj.append(1.0 if (tr[y] > 0).mean() > 0.5 else -1.0)
+    te = d[y].iloc[start:]
+    p, bench, maj = np.array(p), np.array(bench), np.array(maj)
+    ex = ~((te.index >= COVID[0]) & (te.index <= COVID[1]))
+    s.update(
+        exp_n=len(te), exp_start=te.index[0],
+        exp_r2=1 - ((te - p) ** 2).sum() / ((te - bench) ** 2).sum(),
+        exp_r2_ex=1 - ((te[ex] - p[ex]) ** 2).sum() / ((te[ex] - bench[ex]) ** 2).sum(),
+        exp_corr=np.corrcoef(p, te)[0, 1],
+        hit=np.mean(np.sign(p) == np.sign(te)), hit_base=np.mean(maj == np.sign(te)),
+        rmse=np.sqrt(((te - p) ** 2).mean()),
+        rmse_rw=np.sqrt(((te - d[y].shift(1).iloc[start:]) ** 2).mean()))
+
+    md = ["## 6. Out-of-sample check of the level regression\n",
+          "Stocks and the spread are observed in the same WPSR week, so this tests whether the relationship "
+          "holds on data the model has not seen, as a fair-value estimate; it is not a forecast. "
+          "OOS R² compares the model with the training-sample mean of M1–M2 and uses no test-period information.\n",
+          "**Fixed split**\n",
+          "| Estimated on | Tested on | Weeks (train / test) | OOS R² | R² around test-period mean | Correlation |",
+          "|---|---|---:|---:|---:|---:|", *rows, "",
+          f"**Expanding window:** re-estimated every week from {s['exp_start']:%b %Y}, each week predicted with "
+          f"coefficients from earlier weeks only (n = {s['exp_n']}).\n",
+          "| Measure | Model | Benchmark |", "|---|---:|---|",
+          f"| OOS R² | {s['exp_r2']:.2f} | historical mean of M1–M2 (scores 0 by construction) |",
+          f"| OOS R², excluding {COVID[0][:7]} to {COVID[1][:7]} | {s['exp_r2_ex']:.2f} | historical mean (scores 0) |",
+          f"| Correlation with actual | {s['exp_corr']:.2f} | |",
+          f"| Sign right (backwardation vs contango) | {s['hit']:.0%} | {s['hit_base']:.0%}: historical majority sign |",
+          f"| RMSE ($/bbl) | {s['rmse']:.2f} | {s['rmse_rw']:.2f}: last week's spread |",
+          "",
+          "The fixed-split R² around the test-period mean is low for 2021–2024: the model separates contango "
+          "years from backwardation years better than it tracks moves within one period. Last week's spread "
+          "tracks this week's more closely than the model does, so the relationship describes where the "
+          "spread sits relative to stocks, not where it goes next.\n"]
+    return md, s
+
+
 def main():
     w = load()
     md = ["# Inventories, curve structure and the Brent–WTI spread\n",
@@ -101,25 +228,48 @@ def main():
     md.append("## 4. Brent–WTI spot spread (2016+, after the US export ban was lifted)\n")
     md.append(table(m5, n5, "Brent–WTI spot ($/bbl) on Cushing deviation (million bbl) and US crude exports (mb/d)"))
 
+    # 5-6. is the section 1 result robust, and does it hold out of sample?
+    lvl = ["cushing_stocks_dev", "crude_stocks_dev"]
+    md_r, r, _ = robustness(w, "m1_m2", lvl)
+    md_o, o = out_of_sample(w, "m1_m2", lvl)
+    md += md_r + md_o
+
     md.append("## Key findings\n"
               f"1. **Stock levels explain curve structure; weekly changes barely do.** Deviations of Cushing and total "
-              f"US crude stocks from seasonal norms explain {m1.rsquared:.0%} of the variation in WTI M1–M2, with "
-              f"Cushing the stronger variable: each 1 mb of Cushing below normal goes with ~${-m1.params['cushing_stocks_dev']:.3f}/bbl more "
+              f"US crude stocks from seasonal norms (5-yr same-week mean) explain {m1.rsquared:.0%} of the variation "
+              f"in WTI M1–M2 in sample (OLS, weekly 2010–2024). Cushing carries the result: alone it accounts for "
+              f"{100 * r['r2_cush_only']:.1f} of the {100 * m1.rsquared:.1f} percentage points, and total US crude "
+              f"stocks lose significance once the standard errors allow "
+              f"for the persistent residuals (p = {r['p_crude_13']:.2f} at 13 Newey-West lags). Each 1 mb of Cushing "
+              f"below normal goes with ~${-m1.params['cushing_stocks_dev']:.3f}/bbl more "
               f"backwardation, and the tightest Cushing quartile was backwardated "
               f"{g.loc['Q1 (tightest)', 'share backwardated']:.0%} of the time vs "
               f"{g.loc['Q4 (loosest)', 'share backwardated']:.0%} in the loosest.\n"
-              f"2. **Weekly inventory changes have the expected sign but little explanatory power** "
+              f"2. **The level relationship holds out of sample, as fair value rather than forecast.** Re-estimated "
+              f"weekly from {o['exp_start']:%Y} with past data only, it explains {o['exp_r2']:.0%} of M1–M2 variation "
+              f"against the historical mean ({o['exp_r2_ex']:.0%} excluding the 2020 super-contango) and gets "
+              f"backwardation vs contango right {o['hit']:.0%} of the time ({o['hit_base']:.0%} for the historical "
+              f"majority sign). Last week's spread is the closer guide to this week's (RMSE "
+              f"${o['rmse_rw']:.2f} vs ${o['rmse']:.2f}), and in first differences the fit drops to "
+              f"R² {r['r2_diff']:.2f}: stocks and the spread move together over months, not week to week.\n"
+              f"3. **Weekly inventory changes have the expected sign but little explanatory power** "
               f"(R² {m2.rsquared:.2f} for the spread, {m3.rsquared:.2f} for returns). A 1 mb Cushing draw goes with "
               f"~${-m2.params['cushing_stocks_chg_mb']:.3f}/bbl spread tightening; headline crude changes are not "
               f"significant for the spread. Without consensus data, these are actual changes, not surprises.\n"
-              f"3. **No significant evidence that Cushing changes matter more when Cushing is tight** "
+              f"4. **No significant evidence that Cushing changes matter more when Cushing is tight** "
               f"(interaction p = {m4.pvalues['cush_x_tight']:.2f}). The point estimate has the expected sign, "
               f"but the data do not support claiming a regime difference.\n"
-              f"4. **Brent–WTI is wider when Cushing is tight and US exports are high** (2016+), consistent with WTI "
+              f"5. **Brent–WTI is wider when Cushing is tight and US exports are high** (2016+), consistent with WTI "
               f"pricing as the export barrel that has to move overseas; this is an association.\n")
     md.append("## Reading the results\n"
               "- Coefficients are associations over 2010–2024; regimes shift (the 2020 super-contango, "
               "the 2022 war premium), so treat magnitudes as indicative.\n"
+              "- The level regression's residuals are highly persistent (week-to-week autocorrelation "
+              f"{r['ar1']:.2f}), so its {n1} weeks carry much less independent information than the count "
+              "suggests; read its t-statistics with the longer Newey-West windows in section 5.\n"
+              f"- Within 2015–2019 and 2020–2024 alone, the Cushing coefficient keeps its sign but is not "
+              f"significant at 13 lags (t = {r['t_2015']:.2f} and {r['t_2020']:.2f}); the full-sample estimate "
+              "leans on the contrast between contango and backwardation regimes.\n"
               "- The 2026 Hormuz disruption is far outside this sample; the current Brent–WTI and time-spread "
               "levels are driven by a seaborne supply shock that US inventory data cannot capture on its own.\n")
     (P.OUT / "analysis.md").write_text("\n".join(md))

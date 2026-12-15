@@ -30,7 +30,7 @@ One report per EIA release: as of the **Wednesday** NYMEX settlement (Thursday i
 | ![Crude stocks vs 5-yr](reports/2026-10-21/charts/5_crude_stocks_seasonal.png) | ![Distillate stocks vs 5-yr](reports/2026-10-21/charts/6_distillate_stocks_seasonal.png) |
 
 ## Research findings (2010–2024, weekly; [details](output/analysis.md))
-1. **Stock levels go with curve structure.** Deviations of Cushing and total US crude stocks from their seasonal norms explain 36% of the variation in the WTI M1–M2 spread. When Cushing was in its tightest quartile, the curve was backwardated 83% of the time; in its loosest quartile, 1% of the time.
+1. **Stock levels go with curve structure.** Deviations of Cushing stocks from their seasonal norm (5-year same-week mean) explain 36% of the variation in the WTI M1–M2 spread (OLS, in sample); adding total US crude stocks barely changes the fit. The relationship holds out of sample: re-estimated each week from 2015 with past data only, it explains 37% and gets backwardation vs contango right 82% of the time. It describes where the spread sits relative to stocks, not where it goes next. When Cushing was in its tightest quartile, the curve was backwardated 82% of the time; in its loosest quartile, 1% of the time.
 2. **Weekly inventory changes explain under 3%** of weekly spread or price moves. These are actual changes, not surprises against consensus.
 3. **No significant evidence** that Cushing changes matter more when Cushing is already tight.
 4. **Brent–WTI is wider when Cushing is tight and US exports are high** (2016 onward).
@@ -61,7 +61,7 @@ export ANTHROPIC_API_KEY="your-key"
 |---|---|
 | `reports/<date>/` | Weekly report: `brief_EN.md`, `summary_CN.md` (rewritten, not translated) and PDF copies of both, `monitor.xlsx`, `charts/`, as-of data CSVs |
 | `monitor.xlsx` (in each report) | Dashboard sheet plus data sheets. The dashboard holds a market snapshot, an EIA weekly table vs the 5-year range, a bullish/bearish checklist and 8 charts. Data sheets: curve structure, prices/spreads, EIA weekly, OPEC, China, Event Log (filtered to what was public on the report date) |
-| `output/` | Latest working build and `analysis.md` (regression and regime results) |
+| `output/` | Latest working build and `analysis.md` (regressions, diagnostics and out-of-sample checks) |
 | `bi/` | Data-quality tables behind the dashboard, one row set per report (definitions in `bi/README.md`) |
 | `data/manual/` | OPEC, China and event-log tables, entered by hand with a source URL and an `available` (publication) date per row |
 | `data/sources/` | Archived primary sources, e.g. EIA WPSR highlights and the EIA STEO PDF |
